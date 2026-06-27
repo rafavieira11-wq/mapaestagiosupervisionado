@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Mapa de Estágio - UNIRIO</title>
+    <style>
+        :root {
+            --primary-color: #003366;
+            --bg-color: #f4f6f9;
+            --panel-bg: #ffffff;
+            --border-color: #cccccc;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-color); color: #333; display: flex; height: 100vh; overflow: hidden; }
+
+        /* Layout Principal */
+        .app-container { display: flex; width: 100%; height: 100%; }
+        .form-panel { width: 45%; padding: 25px; overflow-y: auto; background: var(--panel-bg); border-right: 2px solid #e0e0e0; box-shadow: 2px 0 5px rgba(0,0,0,0.05); }
+        .preview-panel { width: 55%; padding: 20px; overflow-y: auto; background: #525659; display: flex; justify-content: center; align-items: flex-start; }
+
+        /* Formulário */
+        h2 { color: var(--primary-color); margin-bottom: 20px; font-size: 1.5rem; border-bottom: 2px solid var(--primary-color); padding-bottom: 5px; }
+        .section { background: #fafafa; border: 1px solid #e3e3e3; padding: 15px; margin-bottom: 20px; border-radius: 6px; }
+        .section-title { font-weight: bold; color: #555; margin-bottom: 12px; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #444; }
+        input[type="text"], input[type="date"], textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.9rem; }
+        textarea { resize: vertical; min-height: 120px; font-family: inherit; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+        
+        .nota-row { display: grid; grid-template-columns: 3fr 1fr; gap: 10px; align-items: center; margin-bottom: 8px; }
+        .nota-row label { margin-bottom: 0; font-weight: normal; }
+        .nota-row input { text-align: center; padding: 5px; }
+
+        .btn-container { margin-top: 25px; padding-bottom: 20px; }
+        .btn-pdf { width: 100%; background-color: #28a745; color: white; border: none; padding: 14px; font-size: 1.1rem; font-weight: bold; border-radius: 6px; cursor: pointer; transition: background 0.2s; }
+        .btn-pdf:hover { background-color: #218838; }
+
+        /* Preview da Folha A4 Padrão UNIRIO */
+        .a4-page { width: 210mm; min-height: 297mm; padding: 20mm 15mm; background: white; box-shadow: 0 4px 15px rgba(0,0,0,0.3); font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.4; color: #000; box-sizing: border-box; }
+        .print-header { text-align: center; font-weight: bold; font-size: 12pt; margin-bottom: 20px; text-transform: uppercase; }
+        .print-sub { font-size: 11pt; font-weight: normal; margin-top: 2px; }
+        
+        .doc-title { text-align: center; font-weight: bold; font-size: 13pt; margin: 20px 0; letter-spacing: 1px; }
+        
+        /* Ajuste das Tabelas para serem orgânicas, simétricas, com fonte 11 e espaçamento 1 */
+        .meta-table, .evaluation-table { 
+            width: 100%; 
+            max-width: 100%;
+            border-collapse: collapse; 
+            margin-bottom: 15px; 
+            table-layout: auto; 
+        }
+        .meta-table td, .evaluation-table td, .evaluation-table th { 
+            border: 1px solid #000 !important; 
+            padding: 6px 8px; /* Padding levemente reduzido para acompanhar a linha menor */
+            vertical-align: top; 
+            word-wrap: break-word; 
+            overflow-wrap: break-word;
+            font-size: 11pt !important; /* Fonte forçada para 11 */
+            line-height: 1 !important;  /* Quebra de linha da tabela ajustada para 1 */
+        }
+        
+        .block-title { font-weight: bold; margin-top: 20px; margin-bottom: 8px; font-size: 11pt; }
+        
+        .text-block { 
+            border: 1px solid #000 !important; 
+            padding: 10px; 
+            min-height: 120px; 
+            white-space: pre-wrap; 
+            font-size: 11pt; 
+            text-align: justify; 
+            width: 100%;
+            line-height: 1.4; /* Mantém o texto corrido do resumo com leitura agradável */
+        }
+
+        .evaluation-table { margin-top: 10px; }
+        .evaluation-table th { background-color: #f2f2f2; font-weight: bold; text-align: center; }
+        .text-center { text-align: center !important; vertical-align: middle !important; }
+
+        .obs-text { font-size: 9.5pt; font-style: italic; margin-top: 5px; }
+        
+        /* Estrutura: Assinaturas acima e Data centralizada abaixo */
+        .signatures-wrapper { margin-top: 60px; width: 100%; }
+        .signatures-row { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: flex-start; 
+            width: 100%; 
+        }
+        .sig-box { width: 45%; text-align: center; font-size: 10pt; }
+        .sig-line { border-top: 1px solid #000; margin-bottom: 5px; }
+        
+        .date-row { 
+            text-align: center; 
+            font-size: 10pt; 
+            margin-top: 40px; 
+            width: 100%;
+        }
+
+        .footer-address { text-align: center; font-size: 8.5pt; border-top: 1px solid #000; margin-top: 50px; padding-top: 5px; color: #333; }
+
+        .page-break-section {
+            page-break-before: always;
+            break-before: page;
+        }
+
+        @media print {
+            body { background: white; overflow: visible; height: auto; }
+            .form-panel, .preview-panel { padding: 0; background: none; overflow: visible; height: auto; width: auto; }
+            .form-panel { display: none !important; } 
+            .preview-panel { width: 100%; justify-content: center; }
+            .a4-page { box-shadow: none; margin: 0; padding: 0; width: 100%; max-width: 100%; min-height: auto; }
+            
+            .page-break-section {
+                page-break-before: always !important;
+                break-before: page !important;
+                margin-top: 20mm !important; 
+            }
+            
+            @page { size: A4; margin: 15mm; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="form-panel">
+            <h2>Dados do Mapa de Estágio</h2>
+            
+            <div class="section">
+                <div class="section-title">Identificação do Estagiário</div>
+                <div class="form-group">
+                    <label>Nome do Estagiário</label>
+                    <input type="text" id="input-nome" placeholder="Ex: Rafael do Nascimento Vieira">
+                </div>
+                <div class="grid-3">
+                    <div class="form-group">
+                        <label>Período no Curso</label>
+                        <input type="text" id="input-periodo-curso" placeholder="Ex: 5º">
+                    </div>
+                    <div class="form-group">
+                        <label>Data Início</label>
+                        <input type="date" id="input-data-inicio">
+                    </div>
+                    <div class="form-group">
+                        <label>Data Fim</label>
+                        <input type="date" id="input-data-fim">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Total de Horas Realizadas</label>
+                    <input type="text" id="input-horas" placeholder="Ex: 300h">
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Dados da Instituição</div>
+                <div class="form-group">
+                    <label>Nome da Instituição / Empresa</label>
+                    <input type="text" id="input-inst-nome" placeholder="Ex: Defensoria Pública do Rio de Janeiro - CODOC">
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Telefone</label>
+                        <input type="text" id="input-inst-tel" placeholder="(21) 0000-0000">
+                    </div>
+                    <div class="form-group">
+                        <label>Endereço Completo</label>
+                        <input type="text" id="input-inst-end" placeholder="Rua, Número, Bairro, Cidade">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Nome do Supervisor de Estágio</label>
+                        <input type="text" id="input-sup-nome" placeholder="Nome do Supervisor">
+                    </div>
+                    <div class="form-group">
+                        <label>Área e Ano de Formação do Sup.</label>
+                        <input type="text" id="input-sup-formacao" placeholder="Ex: Arquivologia - 2018">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Atividades Desenvolvidas</div>
+                <div class="form-group">
+                    <label>Resumo Técnico das Atividades</label>
+                    <textarea id="input-atividades" placeholder="Descreva detalhadamente as atividades arquivísticas executadas..."></textarea>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Visualizar Notas no Formulário (Opcional)</div>
+                <div id="notas-container"></div>
+            </div>
+
+            <div class="btn-container">
+                <button class="btn-pdf" onclick="window.print()">Conferir e Salvar em PDF</button>
+            </div>
+        </div>
+
+        <div class="preview-panel">
+            <div class="a4-page" id="documento-pdf">
+                
+                <div class="print-header">
+                    UNIVERSIDADE FEDERAL DO ESTADO DO RIO DE JANEIRO<br>
+                    <div class="print-sub">Centro de Ciências Humanas e Sociais - CCH</div>
+                    <div class="print-sub">Escola de Arquivologia - EA</div>
+                </div>
+
+                <div class="doc-title">ESTÁGIO SUPERVISIONADO: MAPA DE ESTÁGIO</div>
+
+                <table class="meta-table">
+                    <tr>
+                        <td><strong>Estagiário:</strong> <span id="view-nome"></span></td>
+                        <td><strong>Período:</strong> <span id="view-periodo-curso"></span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Período de realização do estágio:</strong> <span id="view-datas"></span></td>
+                        <td><strong>Total de horas:</strong> <span id="view-horas"></span></td>
+                    </tr>
+                </table>
+
+                <div class="block-title">1 - DADOS DE IDENTIFICAÇÃO DA INSTITUIÇÃO:</div>
+                <table class="meta-table">
+                    <tr>
+                        <td colspan="2"><strong>Instituição:</strong> <span id="view-inst-nome"></span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Telefone:</strong> <span id="view-inst-tel"></span></td>
+                        <td><strong>Endereço:</strong> <span id="view-inst-end"></span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Nome do Supervisor:</strong> <span id="view-sup-nome"></span></td>
+                        <td><strong>Área e ano de formação:</strong> <span id="view-sup-formacao"></span></td>
+                    </tr>
+                </table>
+
+                <div class="block-title">2 - RESUMO DAS ATIVIDADES DESENVOLVIDAS PELO ESTAGIÁRIO</div>
+                <div class="text-block" id="view-atividades"></div>
+
+
+                <div class="page-break-section">
+                    <div class="block-title">3 - AVALIAÇÃO DO ESTAGIÁRIO <span style="font-size: 9pt; font-weight: normal;">(A ser preenchido pelo supervisor institucional)</span></div>
+                    
+                    <table class="evaluation-table" id="view-tabela-notas">
+                        <thead>
+                            <tr>
+                                <th style="width: 25%;">Fatores</th>
+                                <th style="width: 65%;">Definições</th>
+                                <th style="width: 10%;">Nota</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            </tbody>
+                    </table>
+
+                    <div class="obs-text">
+                        <strong>OBS:</strong> O grau final será a média do somatório das avaliações do supervisor institucional e do professor ministrante.
+                    </div>
+
+                    <div class="signatures-wrapper">
+                        <div class="signatures-row">
+                            <div class="sig-box">
+                                <div class="sig-line"></div>
+                                Data, assinatura e carimbo do<br>supervisor institucional
+                            </div>
+                            <div class="sig-box">
+                                <div class="sig-line"></div>
+                                Assinatura do professor ministrante
+                            </div>
+                        </div>
+                        <div class="date-row">
+                            Rio de Janeiro, _____ de __________________ de 20___
+                        </div>
+                    </div>
+
+                    <div class="footer-address">
+                        Av. Pasteur, 458, sala 401 – Urca – Rio de Janeiro, RJ, Brasil – Cep: 22290-240 Tel.: (0XX21) 2541-1839 R. 2005 · www.unirio.br
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fatoresDicionario = [
+            { id: "conhecimento", nome: "Conhecimento teórico", def: "Conhecimento demonstrado no cumprimento do estágio, tendo em vista o nível ou período do estagiário." },
+            { id: "organizacao", nome: "Organização e Método no trabalho", def: "Uso de meios racionais, visando melhorar a organização para adequada realização do trabalho." },
+            { id: "iniciativa", nome: "Iniciativa", def: "Capacidade de procurar novas soluções dentro do padrão adequado." },
+            { id: "cooperacao", nome: "Cooperação", def: "Atuação junto a outras pessoas com o objetivo de alcançar um objetivo comum." },
+            { id: "interesse", nome: "Interesse", def: "Envolvimento natural para o desenvolvimento das tarefas e conhecimento da instituição." },
+            { id: "assiduidade", nome: "Assiduidade", def: "Comparecimento nos dias exigidos, cumprindo os números de horas/dia." },
+            { id: "pontualidade", nome: "Pontualidade", def: "Comparecimento na hora determinada para cumprimento do trabalho." },
+            { id: "responsabilidade", nome: "Responsabilidade", def: "Cumprimento das atribuições e deveres decorrentes do estágio." },
+            { id: "postura", nome: "Postura Profissional", def: "Atitude adequada no desempenho das atividades da empresa." }
+        ];
+
+        const notasContainer = document.getElementById('notas-container');
+        const tabelaNotasBody = document.querySelector('#view-tabela-notas tbody');
+
+        fatoresDicionario.forEach(fator => {
+            const row = document.createElement('div');
+            row.className = 'nota-row';
+            row.innerHTML = `
+                <label>${fator.nome}</label>
+                <input type="text" id="nota-${fator.id}" maxLength="4" placeholder="Caneta">
+            `;
+            notasContainer.appendChild(row);
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${fator.nome}</strong></td>
+                <td>${fator.def}</td>
+                <td class="text-center" style="font-weight: bold;" id="view-nota-${fator.id}">&nbsp;</td>
+            `;
+            tabelaNotasBody.appendChild(tr);
+
+            document.getElementById(`nota-${fator.id}`).addEventListener('input', (e) => {
+                document.getElementById(`view-nota-${fator.id}`).innerHTML = e.target.value || '&nbsp;';
+            });
+        });
+
+        function formatarData(dataString) {
+            if (!dataString) return "__/__/____";
+            const partes = dataString.split('-');
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+
+        function atualizarPreview() {
+            document.getElementById('view-nome').innerText = document.getElementById('input-nome').value || "______________________________________";
+            document.getElementById('view-periodo-curso').innerText = document.getElementById('input-periodo-curso').value || "____";
+            document.getElementById('view-horas').innerText = document.getElementById('input-horas').value || "_______";
+            
+            const de = formatarData(document.getElementById('input-data-inicio').value);
+            const ate = formatarData(document.getElementById('input-data-fim').value);
+            document.getElementById('view-datas').innerText = `${de} a ${ate}`;
+
+            document.getElementById('view-inst-nome').innerText = document.getElementById('input-inst-nome').value || "______________________________________";
+            document.getElementById('view-inst-tel').innerText = document.getElementById('input-inst-tel').value || "___________________";
+            document.getElementById('view-inst-end').innerText = document.getElementById('input-inst-end').value || "________________________________________________________";
+            document.getElementById('view-sup-nome').innerText = document.getElementById('input-sup-nome').value || "______________________________________";
+            document.getElementById('view-sup-formacao').innerText = document.getElementById('input-sup-formacao').value || "___________________";
+            
+            document.getElementById('view-atividades').innerText = document.getElementById('input-atividades').value || "\n\n\n";
+        }
+
+        const inputsDinamicos = [
+            'input-nome', 'input-periodo-curso', 'input-horas', 'input-data-inicio', 
+            'input-data-fim', 'input-inst-nome', 'input-inst-tel', 'input-inst-end', 
+            'input-sup-nome', 'input-sup-formacao', 'input-atividades'
+        ];
+
+        inputsDinamicos.forEach(id => {
+            document.getElementById(id).addEventListener('input', atualizarPreview);
+        });
+
+        atualizarPreview();
+    </script>
+</body>
+</html>
